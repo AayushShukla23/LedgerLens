@@ -1,0 +1,7 @@
+.env
+n8n_data/
+__pycache__/
+.venv/
+.DS_Store
+*.log
+cache/
