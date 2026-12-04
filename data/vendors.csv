@@ -1,0 +1,13 @@
+vendor_id,name,category,hsn_sac,state,state_code,gstin,bank_account,ifsc,item_desc,base_price
+V001,Shree Shyam Auto Paints,Paint,3208,Haryana,06,06AAACS1234A1Z5,50200011223344,HDFC0000123,PU Automotive Base Coat Paint (Litre),850.0
+V002,National Coat & Primers,Paint,3208,Delhi,07,07AABCN2345B1Z6,91802003344556,UTIB0000456,2K Clear Coat & Hardener Kit,1200.0
+V003,Gurugram Tyre House,Tyres,4011,Haryana,06,06AAACG3456C1Z7,30998877665544,SBIN0001234,Tubeless Radial Tyre 185/65 R15,4200.0
+V004,Apex Wheels & Treads,Tyres,4011,Uttar Pradesh,09,09AAACA4567D1Z8,00112233445566,ICIC0000789,All-Season Radial Tyre 175/70 R14,3600.0
+V005,Metro Spare Parts Co,Spare Parts,8708,Delhi,07,07AABCM5678E1Z9,11223344556677,KKBK0000321,Front Brake Pad & Rotor Assembly,2400.0
+V006,Haryana OEM Spares,Spare Parts,8708,Haryana,06,06AAACH6789F1Z1,22334455667788,HDFC0000654,Clutch Plate & Pressure Cover Set,3800.0
+V007,Noida Auto Electricals,Spare Parts,8512,Uttar Pradesh,09,09AAACN7890G1Z2,33445566778899,ICIC0000987,Headlamp Assembly & Wiring Harness,2950.0
+V008,Western Bearings & Filters,Spare Parts,8482,Maharashtra,27,27AAACW8901H1Z3,44556677889900,SBIN0004321,"Engine Oil, Air & Cabin Filter Service Kit",1450.0
+V009,ShinePro Car Detailing,Detailing,998714,Haryana,06,06AAACS9012J1Z4,55667788990011,HDFC0000999,Full Interior Dry-Clean & 3-Step Rubbing Polish,2200.0
+V010,GlossCraft Studio LLP,Detailing,998714,Delhi,07,07AAACG0123K1Z5,66778899001122,UTIB0000888,Engine Bay Degreasing & Ceramic Coating,3100.0
+V011,VahanQuick RC Consultants,RC Transfer,998311,Haryana,06,06AAACV1122L1Z6,77889900112233,ICIC0000555,RTO Ownership Transfer & Hypothecation Removal,1800.0
+V012,NCR Legal & RTO Services,RC Transfer,998311,Uttar Pradesh,09,09AAACN2233M1Z7,88990011223344,SBIN0007777,Inter-State NOC & RC Smart Card Processing,2100.0

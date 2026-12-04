@@ -10,6 +10,7 @@ services:
       - TZ=Asia/Kolkata
       - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
       - N8N_RESTRICT_FILE_ACCESS_TO=/files
+      - NODE_FUNCTION_ALLOW_BUILTIN=fs,path
     volumes:
       - n8n_data:/home/node/.n8n
       - ./data:/files

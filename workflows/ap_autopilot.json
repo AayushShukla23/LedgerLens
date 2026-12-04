@@ -1,0 +1,849 @@
+{
+  "name": "AP Autopilot - Main Pipeline",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "d9c33eb8-a6d8-4675-a3b3-bdbb9b30633d",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "626e1e10-5553-46a4-9612-a0eee987b557",
+              "name": "file_id",
+              "value": "INV_0197",
+              "type": "string"
+            },
+            {
+              "id": "719d9961-353a-43ec-b0e5-639d3d822c6a",
+              "name": "file_path",
+              "value": "=/files/invoices/INV_0197.pdf",
+              "type": "string"
+            },
+            {
+              "id": "e907d9f5-f97f-4383-b302-958b26aa3fcb",
+              "name": "eval_mode",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "2a081682-1361-4d61-85c6-bb35c8f81f92",
+              "name": "model_id",
+              "value": "openrouter/free",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "37157802-0c9e-4ab3-8667-6fbb9e450356",
+      "name": "Set Invoice Input"
+    },
+    {
+      "parameters": {
+        "fileSelector": "={{ $json.file_path }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        0
+      ],
+      "id": "16f0fd92-78c6-48e7-8620-0c70299d20e2",
+      "name": "Read/Write Files from Disk"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "4879206c-28d5-47e7-9023-0911396c6beb",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst fs = require('fs');\nconst fileId = $('Set Invoice Input').first().json.file_id;\nconst modelId = $('Set Invoice Input').first().json.model_id;\nconst evalMode = $('Set Invoice Input').first().json.eval_mode;\nconst rawText = $input.first().json.text || '';\n\nconst cachePath = `/files/cache/${fileId}.json`;\nif (fs.existsSync(cachePath)) {\n  const cached = JSON.parse(fs.readFileSync(cachePath, 'utf8'));\n  return [{\n    json: {\n      file_id: fileId,\n      eval_mode: evalMode,\n      raw_text: rawText,\n      cache_hit: true,\n      extracted_data: cached.extracted_data,\n      usage: cached.usage || { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 }\n    }\n  }];\n}\n\nconst systemPrompt = `You are a deterministic invoice data extraction engine for an Indian automotive refurbishment company.\nReturn ONLY a valid JSON object matching this exact schema (no markdown fences, no prose):\n{\n  \"vendor_name\": \"string\",\n  \"vendor_gstin\": \"string\",\n  \"vendor_invoice_no\": \"string\",\n  \"invoice_date\": \"string\",\n  \"po_number\": \"string\",\n  \"car_reg_no\": \"string\",\n  \"line_items\": [{\"description\": \"string\", \"hsn_sac\": \"string\", \"qty\": 0, \"unit_price\": 0.0, \"taxable_value\": 0.0}],\n  \"taxable_value\": 0.0,\n  \"cgst\": 0.0,\n  \"sgst\": 0.0,\n  \"igst\": 0.0,\n  \"total_amount\": 0.0,\n  \"bank_account\": \"string\",\n  \"ifsc\": \"string\",\n  \"field_confidence\": {\"vendor_gstin\": 1.0, \"po_number\": 1.0, \"total_amount\": 1.0, \"bank_account\": 1.0}\n}\nRules: Strip currency symbols (\"Rs.\", \"INR\", \"Rs\") and commas from numbers. Convert invoice_date to YYYY-MM-DD if possible. Use 0.0 for missing taxes.`;\n\nreturn [{\n  json: {\n    file_id: fileId,\n    eval_mode: evalMode,\n    raw_text: rawText,\n    cache_hit: false,\n    llm_payload: {\n      model: modelId,\n      temperature: 0,\n      response_format: { type: \"json_object\" },\n      messages: [\n        { role: \"system\", content: systemPrompt },\n        { role: \"user\", content: `Extract JSON from this invoice text:\\n\\n${rawText}` }\n      ]\n    }\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ],
+      "id": "50e384ef-4ca9-4118-bb0e-7b4b759d682c",
+      "name": "Check Cache & Build Prompt"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "d0d83602-35f8-4209-80e5-5edf8a0b4e81",
+              "leftValue": "={{ $json.cache_hit }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1120,
+        0
+      ],
+      "id": "bf7a24a2-41fe-4a00-aad2-62b7c1958998",
+      "name": "Need LLM Call ?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.llm_payload }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1376,
+        -160
+      ],
+      "id": "11a98590-678b-40ce-bcd3-12f0f796fe76",
+      "name": "OpenRouter Extract",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "pkV7oMYBcZWOl3ju",
+          "name": "Header Auth account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// NODE 8 — BLOCK A: Parse LLM JSON, Cache, and Load Master Reference Tables\nconst fs = require('fs');\n\nconst meta = $('Check Cache & Build Prompt').first().json;\nconst fileId = meta.file_id;\nconst evalMode = meta.eval_mode;\nconst incoming = $input.first().json;\n\nlet extracted = null;\nlet usage = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };\nlet extractionFailed = false;\n\nif (meta.cache_hit && meta.extracted_data) {\n  extracted = meta.extracted_data;\n  usage = meta.usage || usage;\n} else {\n  try {\n    usage = incoming.usage || usage;\n    let rawContent = incoming.choices[0].message.content.trim();\n    rawContent = rawContent.replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/, '');\n    extracted = JSON.parse(rawContent);\n\n    fs.mkdirSync('/files/cache', { recursive: true });\n    fs.writeFileSync(`/files/cache/${fileId}.json`, JSON.stringify({\n      file_id: fileId,\n      extracted_data: extracted,\n      usage: usage,\n      cached_at: new Date().toISOString()\n    }, null, 2));\n  } catch (err) {\n    extractionFailed = true;\n    extracted = {};\n  }\n}\n\nfunction readCsv(filePath) {\n  if (!fs.existsSync(filePath)) return [];\n\n  const content = fs.readFileSync(filePath, 'utf8').trim();\n  const rows = [];\n  let row = [];\n  let field = '';\n  let inQuotes = false;\n\n  for (let i = 0; i < content.length; i++) {\n    const ch = content[i];\n\n    if (ch === '\"') {\n      if (inQuotes && content[i + 1] === '\"') {\n        field += '\"';\n        i++;\n      } else {\n        inQuotes = !inQuotes;\n      }\n    } else if (ch === ',' && !inQuotes) {\n      row.push(field.trim());\n      field = '';\n    } else if ((ch === '\\n' || ch === '\\r') && !inQuotes) {\n      if (ch === '\\r' && content[i + 1] === '\\n') i++;\n      row.push(field.trim());\n      rows.push(row);\n      row = [];\n      field = '';\n    } else {\n      field += ch;\n    }\n  }\n\n  if (field.length || row.length) {\n    row.push(field.trim());\n    rows.push(row);\n  }\n\n  const headers = rows.shift();\n  return rows.filter(r => r.length).map(values => {\n    const obj = {};\n    headers.forEach((h, i) => {\n      obj[h.trim()] = (values[i] || '').trim();\n    });\n    return obj;\n  });\n}\n\nconst vendors = readCsv('/files/vendors.csv');\nconst pos = readCsv('/files/purchase_orders.csv');\nconst grs = readCsv('/files/goods_receipts.csv');\nconst carBudgets = readCsv('/files/car_budgets.csv');\n\nconst ledgerPath = '/files/processed_ledger.json';\nlet ledger = fs.existsSync(ledgerPath) ? JSON.parse(fs.readFileSync(ledgerPath, 'utf8')) : {};\n\n// NODE 8 — BLOCK B: Deterministic Validation Rules\nconst reasonCodes = [];\nconst cleanNum = (v) => {\n  if (typeof v === 'number') return v;\n  if (!v) return 0;\n  return parseFloat(String(v).replace(/[^0-9.-]/g, '')) || 0;\n};\n\nif (extractionFailed || !extracted.vendor_invoice_no) {\n  reasonCodes.push('EXTRACTION_FAILED');\n} else {\n  const invNo = String(extracted.vendor_invoice_no || '').trim();\n  const invDate = String(extracted.invoice_date || '').trim();\n  const vendorName = String(extracted.vendor_name || '').trim();\n  const gstin = String(extracted.vendor_gstin || '').trim().toUpperCase();\n  const poNumber = String(extracted.po_number || '').trim();\n  const carReg = String(extracted.car_reg_no || '').trim().toUpperCase();\n  const bankAcc = String(extracted.bank_account || '').trim();\n  const ifsc = String(extracted.ifsc || '').trim().toUpperCase();\n\n  const firstItem = (extracted.line_items && extracted.line_items[0]) || {};\n  const qty = cleanNum(firstItem.qty || extracted.qty);\n  const unitPrice = cleanNum(firstItem.unit_price || extracted.unit_price);\n  const taxable = cleanNum(extracted.taxable_value || firstItem.taxable_value || (qty * unitPrice));\n  const cgst = cleanNum(extracted.cgst);\n  const sgst = cleanNum(extracted.sgst);\n  const igst = cleanNum(extracted.igst);\n  const total = cleanNum(extracted.total_amount);\n\n  // 1. Confidence Check\n  const confObj = extracted.field_confidence || {};\n  const confValues = Object.values(confObj).map(Number).filter(n => !isNaN(n));\n  const minConfidence = confValues.length ? Math.min(...confValues) : 0.95;\n  if (minConfidence < 0.85) reasonCodes.push('LOW_CONFIDENCE');\n\n  // 2. GSTIN Format Check\n  const gstinRegex = /^\\d{2}[A-Z]{5}\\d{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;\n  const isGstinValid = gstinRegex.test(gstin);\n  if (!isGstinValid) reasonCodes.push('INVALID_GSTIN');\n\n  // 3. Vendor Master Lookup\n  const vendorRec = vendors.find(v => v.gstin.toUpperCase() === gstin) ||\n                    vendors.find(v => v.name.toLowerCase() === vendorName.toLowerCase());\n  if (!vendorRec) {\n    reasonCodes.push('UNKNOWN_VENDOR');\n  } else {\n    // 4. Bank-Detail-Change Flag\n    if (bankAcc !== vendorRec.bank_account || (ifsc && ifsc !== vendorRec.ifsc.toUpperCase())) {\n      reasonCodes.push('BANK_CHANGE');\n    }\n  }\n\n  // 5. Duplicate Detection\n  const normInvNo = (s) => s.toUpperCase().replace(/[-/][A-Z0-9]{1,2}$/, '');\n  const priorEntries = Object.values(ledger).filter(e => e.file_id !== fileId);\n\n  const exactDup = priorEntries.find(e =>\n    (e.vendor_gstin === gstin || e.vendor_name.toLowerCase() === vendorName.toLowerCase()) &&\n    e.vendor_invoice_no.toUpperCase() === invNo.toUpperCase()\n  );\n  if (exactDup) {\n    reasonCodes.push('EXACT_DUPLICATE');\n  } else {\n    const nearDup = priorEntries.find(e =>\n      (e.vendor_gstin === gstin || e.vendor_name.toLowerCase() === vendorName.toLowerCase()) &&\n      Math.abs(e.total_amount - total) <= 1.0 &&\n      (normInvNo(e.vendor_invoice_no) === normInvNo(invNo) || e.po_number === poNumber)\n    );\n    if (nearDup) reasonCodes.push('NEAR_DUPLICATE');\n  }\n\n  // 6. Purchase Order & 3-Way Match Lookup\n  const poRec = pos.find(p => p.po_number.toUpperCase() === poNumber.toUpperCase());\n  const grRec = grs.find(g => g.po_number.toUpperCase() === poNumber.toUpperCase());\n\n  if (!poRec) {\n    reasonCodes.push('MISSING_PO');\n  } else {\n    const poUnitPrice = cleanNum(poRec.agreed_unit_price);\n    const priceDiffPct = poUnitPrice > 0 ? Math.abs(unitPrice - poUnitPrice) / poUnitPrice : 0;\n    if (priceDiffPct > 0.01) reasonCodes.push('PRICE_MISMATCH');\n\n    const poQty = cleanNum(poRec.ordered_qty);\n    const grQty = grRec ? cleanNum(grRec.received_qty) : poQty;\nconsole.log({\n  invoiceQty: qty,\n  poQty: poQty,\n  grQty: grQty,\n  poNumber: poNumber,\n  matchedPO: poRec.po_number,\n  matchedGR: grRec ? grRec.po_number : 'NOT FOUND'\n});\n    \n    if (qty > grQty || qty !== poQty) reasonCodes.push('QTY_MISMATCH');\n  }\n\n  // 7. GST Split & Math Check\n  const vendorStateCode = vendorRec ? vendorRec.state_code : gstin.substring(0, 2);\n  const isIntraState = (vendorStateCode === '06');\n\n  if (isIntraState) {\n    if (igst > 0 || cgst <= 0 || sgst <= 0 || Math.abs(cgst - sgst) > 1.0) {\n      reasonCodes.push('WRONG_GST_SPLIT');\n    }\n  } else {\n    if (cgst > 0 || sgst > 0 || igst <= 0) {\n      reasonCodes.push('WRONG_GST_SPLIT');\n    }\n  }\n\n  const totalTax = cgst + sgst + igst;\n  const expectedTax = taxable * 0.18;\n  const taxDiffPct = expectedTax > 0 ? Math.abs(totalTax - expectedTax) / expectedTax : 0;\n  const totalCheckDiff = Math.abs((taxable + totalTax) - total);\n  if (taxDiffPct > 0.015 || totalCheckDiff > 2.0) reasonCodes.push('WRONG_GST_MATH');\n\n  // 8. Per-Car Refurbishment Budget Cap Check\n  const carRec = carBudgets.find(c => c.car_reg_no.toUpperCase() === carReg);\n  if (carRec) {\n    const budgetCap = cleanNum(carRec.refurb_budget_inr);\n    const priorCarSpend = priorEntries\n      .filter(e => e.car_reg_no === carReg && e.routing_status === 'AUTO_APPROVE')\n      .reduce((sum, e) => sum + cleanNum(e.taxable_value), 0);\n    if ((priorCarSpend + taxable) > budgetCap) reasonCodes.push('OVER_CAR_BUDGET');\n  }\n}\n\n// NODE 8 — BLOCK C: Risk Score Calculation, Routing & Persistence\nconst WEIGHTS = {\n  EXTRACTION_FAILED: 60,\n  EXACT_DUPLICATE: 60,\n  NEAR_DUPLICATE: 60,\n  BANK_CHANGE: 50,\n  UNKNOWN_VENDOR: 50,\n  MISSING_PO: 40,\n  INVALID_GSTIN: 30,\n  PRICE_MISMATCH: 25,\n  QTY_MISMATCH: 25,\n  WRONG_GST_SPLIT: 20,\n  WRONG_GST_MATH: 20,\n  OVER_CAR_BUDGET: 20,\n  LOW_CONFIDENCE: 15\n};\n\nconst uniqueReasons = [...new Set(reasonCodes)];\nconst rawScore = uniqueReasons.reduce((sum, code) => sum + (WEIGHTS[code] || 20), 0);\nconst riskScore = Math.min(100, rawScore);\n\nlet routingStatus = 'AUTO_APPROVE';\nif (riskScore > 60) {\n  routingStatus = 'ESCALATE';\n} else if (riskScore >= 20 || uniqueReasons.length > 0) {\n  routingStatus = 'REVIEW';\n}\n\nconst firstItem = (extracted && extracted.line_items && extracted.line_items[0]) || {};\nconst confObj = (extracted && extracted.field_confidence) || {};\nconst confVals = Object.values(confObj).map(Number).filter(n => !isNaN(n));\nconst minConf = confVals.length ? Math.min(...confVals) : (extractionFailed ? 0.0 : 0.95);\n\nconst record = {\n  file_id: fileId,\n  vendor_invoice_no: String(extracted.vendor_invoice_no || 'UNKNOWN'),\n  invoice_date: String(extracted.invoice_date || ''),\n  vendor_name: String(extracted.vendor_name || 'UNKNOWN'),\n  vendor_gstin: String(extracted.vendor_gstin || ''),\n  po_number: String(extracted.po_number || ''),\n  car_reg_no: String(extracted.car_reg_no || ''),\n  item_description: String(firstItem.description || ''),\n  hsn_sac: String(firstItem.hsn_sac || ''),\n  qty: cleanNum(firstItem.qty),\n  unit_price: cleanNum(firstItem.unit_price),\n  taxable_value: cleanNum(extracted.taxable_value || firstItem.taxable_value),\n  cgst: cleanNum(extracted.cgst),\n  sgst: cleanNum(extracted.sgst),\n  igst: cleanNum(extracted.igst),\n  total_amount: cleanNum(extracted.total_amount),\n  bank_account: String(extracted.bank_account || ''),\n  ifsc: String(extracted.ifsc || ''),\n  extraction_confidence: minConf,\n  risk_score: riskScore,\n  reason_codes: uniqueReasons.length ? uniqueReasons.join('|') : 'NONE',\n  routing_status: routingStatus,\n  processed_at: new Date().toISOString(),\n  prompt_tokens: usage.prompt_tokens || 0,\n  completion_tokens: usage.completion_tokens || 0,\n  total_tokens: usage.total_tokens || 0,\n  eval_mode: evalMode\n};\n\nledger[fileId] = record;\nfs.writeFileSync(ledgerPath, JSON.stringify(ledger, null, 2));\n\nconst logCsvPath = '/files/invoice_log.csv';\nconst csvHeaders = [\n  'file_id','vendor_invoice_no','invoice_date','vendor_name','vendor_gstin','po_number',\n  'car_reg_no','item_description','hsn_sac','qty','unit_price','taxable_value',\n  'cgst','sgst','igst','total_amount','bank_account','ifsc','extraction_confidence',\n  'risk_score','reason_codes','routing_status','processed_at','total_tokens'\n];\nconst allRecords = Object.values(ledger).sort((a, b) => a.file_id.localeCompare(b.file_id));\nconst csvLines = [csvHeaders.join(',')];\n\nfor (const r of allRecords) {\n  const row = csvHeaders.map(h => `\"${String(r[h] ?? '').replace(/\"/g, '\"\"')}\"`);\n  csvLines.push(row.join(','));\n}\n\nfs.writeFileSync(logCsvPath, csvLines.join('\\n'));\n\nreturn [{ json: record }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        16
+      ],
+      "id": "c351fef1-d7df-46d6-9a00-68802cd3cbac",
+      "name": "Deterministic 3-Way Match & Risk Engine"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1rKjGk87HobhjsKmKBpJg-ftd--rgyBSBP3nTw6PBPHg",
+          "mode": "list",
+          "cachedResultName": "LedgerLens_AP_Control_Tower_SYNTHETIC",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1rKjGk87HobhjsKmKBpJg-ftd--rgyBSBP3nTw6PBPHg/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1684093012,
+          "mode": "list",
+          "cachedResultName": "Invoice_Log",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1rKjGk87HobhjsKmKBpJg-ftd--rgyBSBP3nTw6PBPHg/edit#gid=1684093012"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "file_id",
+              "displayName": "file_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "vendor_invoice_no",
+              "displayName": "vendor_invoice_no",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "invoice_date",
+              "displayName": "invoice_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "vendor_name",
+              "displayName": "vendor_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "vendor_gstin",
+              "displayName": "vendor_gstin",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "po_number",
+              "displayName": "po_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "car_reg_no",
+              "displayName": "car_reg_no",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "item_description",
+              "displayName": "item_description",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "hsn_sac",
+              "displayName": "hsn_sac",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "qty",
+              "displayName": "qty",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "unit_price",
+              "displayName": "unit_price",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "taxable_value",
+              "displayName": "taxable_value",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "cgst",
+              "displayName": "cgst",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sgst",
+              "displayName": "sgst",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "igst",
+              "displayName": "igst",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "total_amount",
+              "displayName": "total_amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "bank_account",
+              "displayName": "bank_account",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "ifsc",
+              "displayName": "ifsc",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "extraction_confidence",
+              "displayName": "extraction_confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "risk_score",
+              "displayName": "risk_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "reason_codes",
+              "displayName": "reason_codes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "routing_status",
+              "displayName": "routing_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "processed_at",
+              "displayName": "processed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "prompt_tokens",
+              "displayName": "prompt_tokens",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "completion_tokens",
+              "displayName": "completion_tokens",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "total_tokens",
+              "displayName": "total_tokens",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "eval_mode",
+              "displayName": "eval_mode",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1792,
+        16
+      ],
+      "id": "c25d1ca7-b84a-48bc-a517-36eaba280546",
+      "name": "Append to Invoice_Log",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "8mSzuL21abZ5Nrq4",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.routing_status }}",
+                    "rightValue": "AUTO_APPROVE",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "c4fbd51e-1b76-495a-b3a1-e6bd40cda00f"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "197d0b73-90d1-4dc9-836e-4cdff90dbd2e",
+                    "leftValue": "={{ $json.routing_status }}",
+                    "rightValue": "REVIEW",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "b1a224f6-c5f9-426c-97b4-b0dc9722eba8",
+                    "leftValue": "={{ $json.routing_status }}\n",
+                    "rightValue": "ESCALATE",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1968,
+        0
+      ],
+      "id": "e6ec22fb-26e9-4566-8cf6-eea02d045543",
+      "name": "Route by Risk Band"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "6a350e23-d5e3-4315-a08f-8a9ebbb5b5ba",
+              "leftValue": "={{ $json.eval_mode }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2272,
+        16
+      ],
+      "id": "6fe108bc-30f2-4cce-bbbe-4f198881a0f8",
+      "name": "Check Not Eval Mode"
+    },
+    {
+      "parameters": {
+        "fromEmail": "aayushshukla1438@gmail.com",
+        "toEmail": "aayushshukla1438@gmail.com",
+        "subject": "=[LedgerLens {{ $json.routing_status }}] Invoice {{ $json.vendor_invoice_no }} (Risk: {{ $json.risk_score }}/100)",
+        "html": "=<h3>AP Exception Alert — {{ $json.routing_status }}</h3>\n<p><b>File ID:</b> {{ $json.file_id }} | <b>Invoice No:</b> {{ $json.vendor_invoice_no }}</p>\n<p><b>Vendor:</b> {{ $json.vendor_name }} ({{ $json.vendor_gstin }})</p>\n<p><b>PO Number:</b> {{ $json.po_number }} | <b>Car Reg:</b> {{ $json.car_reg_no }}</p>\n<p><b>Total Amount:</b> INR {{ $json.total_amount }} | <b>Bank A/C:</b> {{ $json.bank_account }}</p>\n<p><b>Risk Score:</b> <b>{{ $json.risk_score }} / 100</b></p>\n<p><b>Reason Codes:</b> {{ $json.reason_codes }}</p>\n<hr/>\n<p>\n<a href=\"http://localhost:5678/webhook/ap-decision?file_id={{ $json.file_id }}&invoice_no={{ $json.vendor_invoice_no }}&decision=APPROVED&reviewer=ap_manager\">Approve Exception</a>\n&nbsp;&nbsp;\n<a href=\"http://localhost:5678/webhook/ap-decision?file_id={{ $json.file_id }}&invoice_no={{ $json.vendor_invoice_no }}&decision=REJECTED&reviewer=ap_manager\">Reject Invoice</a>\n</p>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2496,
+        -80
+      ],
+      "id": "bd50eb58-3415-4234-b52e-6a260a1b94b1",
+      "name": "Send an Email",
+      "webhookId": "2a8e456c-ab92-4ccc-96ea-792cf5e76fbd",
+      "credentials": {
+        "smtp": {
+          "id": "2t4qDWwlcRShKsCT",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "path": "ap-decision",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        2688,
+        96
+      ],
+      "id": "4cdccae3-c565-4e90-bb51-fbaa3822eeac",
+      "name": "Webhook",
+      "webhookId": "3a7b0655-8b80-404f-b6f2-2412cb0a4129"
+    },
+    {
+      "parameters": {
+        "jsCode": "const fs = require('fs');\nconst q = $input.first().json.query || {};\n\nconst entry = {\n  timestamp: new Date().toISOString(),\n  file_id: q.file_id || 'UNKNOWN',\n  vendor_invoice_no: q.invoice_no || 'UNKNOWN',\n  decision: q.decision || 'REJECTED',\n  reviewer: q.reviewer || 'ap_reviewer',\n  notes: `Human decision recorded via email approval link`\n};\n\nconst auditPath = '/files/audit_log.csv';\n\nif (!fs.existsSync(auditPath)) {\n  fs.writeFileSync(\n    auditPath,\n    'timestamp,file_id,vendor_invoice_no,decision,reviewer,notes\\n'\n  );\n}\n\nconst line = `\"${entry.timestamp}\",\"${entry.file_id}\",\"${entry.vendor_invoice_no}\",\"${entry.decision}\",\"${entry.reviewer}\",\"${entry.notes}\"\\n`;\n\nfs.appendFileSync(auditPath, line);\n\nreturn [{ json: entry }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2912,
+        96
+      ],
+      "id": "527b0ff8-1633-4524-b904-6d2af574f45c",
+      "name": "Write Audit Log"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ 'Decision recorded in Audit Log: ' + $json.decision + ' for ' + $json.file_id + ' at ' + $json.timestamp }}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        3136,
+        96
+      ],
+      "id": "5d5ca357-ece7-4508-a38d-c6aba7792dcc",
+      "name": "Respond to Webhook"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Set Invoice Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Invoice Input": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read/Write Files from Disk": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Check Cache & Build Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Cache & Build Prompt": {
+      "main": [
+        [
+          {
+            "node": "Need LLM Call ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Need LLM Call ?": {
+      "main": [
+        [
+          {
+            "node": "OpenRouter Extract",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Deterministic 3-Way Match & Risk Engine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Extract": {
+      "main": [
+        [
+          {
+            "node": "Deterministic 3-Way Match & Risk Engine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deterministic 3-Way Match & Risk Engine": {
+      "main": [
+        [
+          {
+            "node": "Append to Invoice_Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append to Invoice_Log": {
+      "main": [
+        [
+          {
+            "node": "Route by Risk Band",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Risk Band": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Check Not Eval Mode",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Not Eval Mode",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Not Eval Mode": {
+      "main": [
+        [
+          {
+            "node": "Send an Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Write Audit Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Audit Log": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "22327610-1b30-4143-83df-7e023ce60e57",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "91c243715a6f7199816df07ebc544ef6f5366e5ca648120855c1c3ae06f54531"
+  },
+  "nodeGroups": [],
+  "id": "OYmiCC4YGHJZ0lYy",
+  "tags": []
+}
